@@ -13,11 +13,21 @@ jobs:
         shell: pwsh
         continue-on-error: true
         run: |
-          Invoke-WebRequest -Uri "https://www.steinberg.net/asiosdk" -OutFile asiosdk.zip
+          $urls = @("https://download.steinberg.net/sdk_downloads/asiosdk_2.3.3_2019-06-14.zip", "https://www.steinberg.net/asiosdk")
+          foreach ($u in $urls) { try { Invoke-WebRequest -Uri $u -OutFile asiosdk.zip -ErrorAction Stop; break } catch { Write-Host "falhou: $u" } }
           Expand-Archive asiosdk.zip -DestinationPath asiotmp
           $dir = Get-ChildItem asiotmp -Directory | Select-Object -First 1
           Move-Item $dir.FullName third_party/asiosdk
+          # SDKs mais novos definem ASIOInt32 como int; o JUCE 8.0.10 espera long (mesmo tamanho no Windows)
+          Get-ChildItem third_party/asiosdk/common -Filter *.h | ForEach-Object {
+            $t = Get-Content $_.FullName -Raw
+            $n = [regex]::Replace($t, 'typedef\s+[\w\s]+?\s+ASIOInt32\s*;', 'typedef long ASIOInt32;')
+            if ($n -ne $t) { Set-Content $_.FullName $n; Write-Host "ASIOInt32 ajustado em $($_.Name)" }
+          }
           Test-Path third_party/asiosdk/common/iasiodrv.h
+      - name: Exigir ASIO
+        shell: pwsh
+        run: if (-not (Test-Path third_party/asiosdk/common/iasiodrv.h)) { Write-Error 'ASIO SDK ausente: o .exe sairia sem ASIO'; exit 1 }
       - name: Configurar
         run: cmake -B build -G "Visual Studio 17 2022" -A x64
       - name: Compilar

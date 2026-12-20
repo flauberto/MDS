@@ -27,7 +27,8 @@ jobs:
           Test-Path third_party/asiosdk/common/iasiodrv.h
       - name: Exigir ASIO
         shell: pwsh
-        run: if (-not (Test-Path third_party/asiosdk/common/iasiodrv.h)) { Write-Error 'ASIO SDK ausente: o .exe sairia sem ASIO'; exit 1 }
+        run: |
+          if (-not (Test-Path third_party/asiosdk/common/iasiodrv.h)) { Write-Host 'ASIO SDK ausente - o exe sairia sem ASIO'; exit 1 }
       - name: Configurar
         run: cmake -B build -G "Visual Studio 17 2022" -A x64
       - name: Compilar

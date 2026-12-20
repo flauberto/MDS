@@ -118,7 +118,7 @@ Engine::Engine (bool offlineMode) : offline (offlineMode)
         link.reset (new LinkHolder());
         link->link.enableStartStopSync (true);
     }
-    scratch.setSize (2, 8192); mono.setSize (1, 8192);
+    scratch.setSize (2, 8192); mono.setSize (1, 8192); padBuf.setSize (2, 8192);
 }
 
 Engine::~Engine()
@@ -154,7 +154,8 @@ void Engine::prepare (double sr, int block)
     sampleRate = sr; blockSize = jmax (64, block);
     {
         SpinLock::ScopedLockType l (lock);
-        scratch.setSize (2, jmax (8192, blockSize * 2)); mono.setSize (1, jmax (8192, blockSize * 2));
+        scratch.setSize (2, jmax (8192, blockSize * 2)); mono.setSize (1, jmax (8192, blockSize * 2)); padBuf.setSize (2, jmax (8192, blockSize * 2));
+        padReverb.setSampleRate (sampleRate);
     }
     rebuildSamples();
     reloadSong();
@@ -214,8 +215,23 @@ void Engine::rebuildSamples()
             for (auto& x : nb->s[sPad + i]) x *= g;
         }
     }
+    if (! exportLinear)
+    {
+        const int pp = jlimit (0, padsynth::numPresets() - 1, project.padPreset);
+        if (padCache == nullptr || padCachePreset != pp || padCacheRate != sampleRate)
+        {
+            padCache = padsynth::buildTables (pp, sampleRate); padCachePreset = pp; padCacheRate = sampleRate;
+        }
+        nb->pad = padCache;
+    }
     SpinLock::ScopedLockType l (lock);
     for (auto& v : voices) v.data = nullptr;
+    if (nb->pad != nullptr)
+    {
+        const auto& pr = padsynth::presets()[(size_t) nb->pad->preset];
+        Reverb::Parameters rp; rp.roomSize = pr.room; rp.damping = pr.damp; rp.wetLevel = pr.wet; rp.dryLevel = 1.0f - 0.5f * pr.wet; rp.width = pr.width; rp.freezeMode = 0.0f;
+        padReverb.setParameters (rp);
+    }
     bank.swap (nb);
 }
 
@@ -529,18 +545,18 @@ void Engine::handle (const Cmd& c)
         case cPadKey:
         {
             if (c.type == cPadOn) padOn = c.a != 0; else padKey = c.a;
-            auto& cur = drones[droneActive];
+            auto& cur = padPlayers[droneActive];
             if (padOn && padKey >= 0)
             {
                 if (cur.key != padKey || cur.target <= 0.0f)
                 {
                     cur.target = 0.0f;
                     if (cur.key != padKey) droneActive ^= 1;
-                    drones[droneActive].setKey (padKey);
-                    drones[droneActive].target = 1.0f;
+                    padPlayers[droneActive].setKey (padKey);
+                    padPlayers[droneActive].target = 1.0f;
                 }
             }
-            else { drones[0].target = 0.0f; drones[1].target = 0.0f; }
+            else { padPlayers[0].target = 0.0f; padPlayers[1].target = 0.0f; }
             break;
         }
         default: break;
@@ -690,15 +706,33 @@ void Engine::process (float* const* out, int numOut, int n)
     }
 
     // Auto-PAD
-    if (! drones[0].silent() || ! drones[1].silent())
+    if (! padPlayers[0].silent() || ! padPlayers[1].silent())
     {
-        mono.clear (0, n);
-        for (auto& d : drones) if (! d.silent()) d.render (mono.getWritePointer (0), n, sampleRate, 4.0f);
+        if (! padWasOn) padReverb.reset();
+        padWasOn = 1;
+        if (padBuf.getNumSamples() < n) padBuf.setSize (2, n, false, false, true);
+        padBuf.clear (0, n);
+        float* pl = padBuf.getWritePointer (0); float* pr = padBuf.getWritePointer (1);
+        if (bank != nullptr && bank->pad != nullptr)
+        {
+            const auto& preset = padsynth::presets()[(size_t) jlimit (0, padsynth::numPresets() - 1, bank->pad->preset)];
+            for (auto& d : padPlayers) if (! d.silent()) d.render (pl, pr, n, sampleRate, 4.0f, *bank->pad, preset);
+            padReverb.processStereo (pl, pr, n);
+        }
         const float g = rt.busGain[busPad];
-        addTo (out, numOut, mono.getReadPointer (0), 0, n, g, rt.busL[busPad]);
-        addTo (out, numOut, mono.getReadPointer (0), 0, n, g, rt.busR[busPad]);
-        uiBusPeak[busPad] = jmax (uiBusPeak[busPad].load(), g * mono.getMagnitude (0, n));
+        if (rt.busR[busPad] >= 0)
+        {
+            addTo (out, numOut, pl, 0, n, g, rt.busL[busPad]);
+            addTo (out, numOut, pr, 0, n, g, rt.busR[busPad]);
+        }
+        else   // saida unica (celular: tudo no canal R): soma os dois lados
+        {
+            for (int i = 0; i < n; ++i) pl[i] = 0.5f * (pl[i] + pr[i]);
+            addTo (out, numOut, pl, 0, n, g, rt.busL[busPad]);
+        }
+        uiBusPeak[busPad] = jmax (uiBusPeak[busPad].load(), g * jmax (padBuf.getMagnitude (0, 0, n), padBuf.getMagnitude (1, 0, n)));
     }
+    else padWasOn = 0;
 
     for (int c = 0; c < jmin (numOut, 32); ++c)
     {

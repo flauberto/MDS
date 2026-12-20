@@ -122,7 +122,9 @@ private:
     double barStart = 0, barLen = 4; int barNum = 0, sigNum = 4, sigDen = 4, tick = 0;
     int scene = -1, sceneQueued = -1, sceneBars = 0;
     Voice voices[32];
-    Drone drones[2]; int droneActive = 0; bool padOn = false; int padKey = -1;
+    padsynth::Player padPlayers[2]; int droneActive = 0; bool padOn = false; int padKey = -1, padWasOn = 0;
+    juce::Reverb padReverb; juce::AudioBuffer<float> padBuf;
+    std::shared_ptr<const padsynth::Tables> padCache; int padCachePreset = -1; double padCacheRate = 0;
     juce::AudioBuffer<float> scratch, mono;
     int blockSize = 512;
     bool linkWasPlaying = false, linkJustStarted = false;

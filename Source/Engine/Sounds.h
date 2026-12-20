@@ -1,6 +1,7 @@
 // MDS - sons sintetizados (click, one-shots embutidos) e banco de amostras
 #pragma once
 #include "Model.h"
+#include "PadSynth.h"
 #include <cmath>
 
 namespace bt
@@ -11,7 +12,7 @@ using Sample = std::vector<float>;
 enum SampleId { sClickAccent = 0, sClickBeat, sClickEighth, sClickSixteenth, sVoiceNum /*12*/ = 4, sPad = 16 /*16*/, sCount = 32,
                 sCueBase = 1000 /* + indice da guia */ };
 
-struct SampleBank { Sample s[sCount]; std::vector<Sample> cues; };
+struct SampleBank { Sample s[sCount]; std::vector<Sample> cues; std::shared_ptr<const padsynth::Tables> pad; };
 
 namespace synth
 {
@@ -118,42 +119,4 @@ namespace synth
     }
 }
 
-// Drone/ambiente continuo por tonalidade (Auto-PAD): fundamental + quinta, sem terca
-struct Drone
-{
-    double phase[8] {};
-    double freq[8] {};
-    float amp[8] {};
-    double lfo = 0;
-    float gain = 0, target = 0;
-    int key = -1;
-
-    void setKey (int k)
-    {
-        key = k;
-        const double root = 65.406 * std::pow (2.0, k / 12.0);   // C2
-        const double mult[8] = { 1.0, 1.003, 1.4983, 2.0, 2.004, 2.9966, 4.0, 0.5 };
-        const float  amps[8] = { 0.30f, 0.22f, 0.20f, 0.22f, 0.16f, 0.10f, 0.07f, 0.16f };
-        for (int i = 0; i < 8; ++i) { freq[i] = root * mult[i]; amp[i] = amps[i]; }
-    }
-    bool silent() const { return gain < 1.0e-5f && target <= 0.0f; }
-
-    void render (float* dst, int n, double sr, float fadeSeconds)
-    {
-        const float step = 1.0f / (fadeSeconds * (float) sr);
-        const double twoPi = juce::MathConstants<double>::twoPi;
-        for (int i = 0; i < n; ++i)
-        {
-            if (gain < target) gain = juce::jmin (target, gain + step); else if (gain > target) gain = juce::jmax (target, gain - step);
-            lfo += twoPi * 0.11 / sr; if (lfo > twoPi) lfo -= twoPi;
-            float v = 0;
-            for (int h = 0; h < 8; ++h)
-            {
-                phase[h] += twoPi * freq[h] / sr; if (phase[h] > twoPi) phase[h] -= twoPi;
-                v += amp[h] * (float) std::sin (phase[h] + (h & 1 ? 0.6 * std::sin (lfo) : 0.0));
-            }
-            dst[i] += v * gain * gain * 0.5f * (0.85f + 0.15f * (float) std::sin (lfo * 1.7));
-        }
-    }
-};
 }

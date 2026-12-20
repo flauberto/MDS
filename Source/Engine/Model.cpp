@@ -1,5 +1,6 @@
 #include "Model.h"
 #include "SoundIndex.h"
+#include "PadSynth.h"
 
 namespace bt
 {
@@ -89,7 +90,7 @@ var Project::toVar() const
 {
     var p = obj();
     set (p, "format", 1); set (p, "name", name);
-    set (p, "clickKit", clickKit); set (p, "favKits", var (favKits)); set (p, "voiceMode", voiceMode); set (p, "voiceLang", voiceLang); set (p, "clickOn", clickOn);
+    set (p, "clickKit", clickKit); set (p, "favKits", var (favKits)); set (p, "voiceMode", voiceMode); set (p, "voiceLang", voiceLang); set (p, "padPreset", padPreset); set (p, "clickOn", clickOn);
 
     Array<var> sa;
     for (auto& s : songs)
@@ -138,7 +139,7 @@ Project Project::fromVar (const var& p)
     r.name = getS (p, "name", "Setlist");
     r.clickKit = getS (p, "clickKit", "Classic"); if (! clickKitNames().contains (r.clickKit)) r.clickKit = "Classic";
     for (auto& f : arr (p, "favKits")) if (clickKitNames().contains (f.toString())) r.favKits.addIfNotAlreadyThere (f.toString());
-    r.voiceMode = get (p, "voiceMode", 1); r.voiceLang = get (p, "voiceLang", 0); r.clickOn = get (p, "clickOn", true);
+    r.voiceMode = get (p, "voiceMode", 1); r.voiceLang = get (p, "voiceLang", 0); r.padPreset = juce::jlimit (0, padsynth::numPresets() - 1, (int) get (p, "padPreset", 0)); r.clickOn = get (p, "clickOn", true);
     r.songs.clear();
     for (auto& sv : arr (p, "songs"))
     {

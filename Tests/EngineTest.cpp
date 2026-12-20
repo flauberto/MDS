@@ -48,6 +48,22 @@ int main (int argc, char** argv)
         auto r = exportPack (p, File (argv[3]), [] (float f, String s) { std::cout << (int) (f * 100) << "% " << s << std::endl; });
         std::cout << (r.ok ? "ok " : "erro ") << r.message << std::endl; return r.ok ? 0 : 1;
     }
+    if (argc == 4 && String (argv[1]) == "--paddemo")      // MDSTest --paddemo pasta tom(0-11): grava um WAV de 24 s de cada timbre de pad
+    {
+        const double sr = 44100.0; File outDir (argv[2]); outDir.createDirectory();
+        for (int pr = 0; pr < padsynth::numPresets(); ++pr)
+        {
+            Project q; q.songs[0].padKey = String (argv[3]).getIntValue(); q.padPreset = pr;
+            Engine e (true); e.setProject (q); e.prepare (sr, 512); e.setAutoPad (true);
+            auto out = run (e, 2, 24.0, sr);
+            File f = outDir.getChildFile ("Pad_" + String (pr + 1) + "_" + String (padsynth::presetName (pr)).replace (String::fromUTF8 ("\xc3\xa9"), "e") + "_" + keyNames()[q.songs[0].padKey] + ".wav");
+            WavAudioFormat wav; std::unique_ptr<FileOutputStream> fos (f.createOutputStream());
+            std::unique_ptr<AudioFormatWriter> w (wav.createWriterFor (fos.get(), sr, 2, 24, {}, 0)); fos.release();
+            w->writeFromAudioSampleBuffer (out, 0, out.getNumSamples());
+            std::cout << f.getFullPathName() << std::endl;
+        }
+        return 0;
+    }
     if (argc == 4 && String (argv[1]) == "--import")      // MDSTest --import pacote.mdspack pastaBiblioteca
     {
         File pj; auto r = importPack (File (argv[2]), File (argv[3]), pj);
@@ -212,6 +228,44 @@ int main (int argc, char** argv)
         CHECK (out.getMagnitude (0, 0, out.getNumSamples()) < 1.0e-6f, "nada vaza para o canal L");
         int zc = 0; // fundamental La = 110 Hz dominante
         (void) zc;
+    }
+
+    // ---------- 6. gerador de pads em camadas ----------
+    {
+        const double sr = 48000.0;
+        for (int pr = 0; pr < bt::padsynth::numPresets(); ++pr)
+        {
+            auto T = bt::padsynth::buildTables (pr, sr);
+            const auto& L = T->t[7][0]; const auto& R = T->t[7][1];       // tom G
+            double eL = 0, pk = 0, dif = 0; bool nan = false;
+            for (size_t i = 0; i < L.size(); ++i) { eL += L[i] * L[i]; pk = std::max (pk, (double) std::abs (L[i])); dif += std::abs (L[i] - R[i]); if (! std::isfinite (L[i])) nan = true; }
+            const double rms = std::sqrt (eL / (double) L.size());
+            CHECK (! nan && rms > 0.05 && rms < 0.2 && pk <= 0.91, "pad " + bt::padsynth::presetName (pr) + ": nivel coerente e sem NaN");
+            CHECK (dif / (double) L.size() > 0.02, "pad " + bt::padsynth::presetName (pr) + ": canais L e R diferentes (estereo largo)");
+            // emenda do loop: o fim da tabela segue o inicio sem salto (tabela periodica)
+            const double jump = std::abs (L[L.size() - 1] - L[0]), step = std::abs (L[1] - L[0]);
+            CHECK (jump < 4.0 * std::max (step, 0.002), "pad " + bt::padsynth::presetName (pr) + ": loop sem emenda");
+        }
+        // espectro: energia concentrada na fundamental do tom (G2 = 98 Hz) e nao entre os harmonicos
+        {
+            auto T = bt::padsynth::buildTables (1, sr);
+            std::vector<std::complex<double>> X (T->t[7][0].size());
+            for (size_t i = 0; i < X.size(); ++i) X[i] = T->t[7][0][i];
+            bt::padsynth::fftInverse (X);   // modulo igual ao da direta (espelhado)
+            const double f0 = 65.406 * std::pow (2.0, 7.0 / 12.0), N = (double) X.size();
+            auto band = [&] (double f) { double e = 0; const int c = (int) (f / sr * N), w = (int) (4.0 / sr * N); for (int i = c - w; i <= c + w; ++i) e += std::norm (X[(size_t) ((int) N - i) % X.size()]); return e; };
+            CHECK (band (f0 * 1.5) > 5.0 * band (f0 * 1.27), "pad: energia na quinta do tom e pouca entre harmonicos");
+        }
+        // render pelo motor: todos os presets soam e nunca estouram
+        for (int pr = 0; pr < bt::padsynth::numPresets(); ++pr)
+        {
+            bt::Project q; q.songs[0].padKey = 2; q.padPreset = pr;
+            bt::Engine e (true); e.setProject (q); e.prepare (sr, 512);
+            e.setAutoPad (true);
+            auto out = run (e, 2, 7.0, sr);
+            const float pkL = out.getMagnitude (0, (int) (6.0 * sr), 4800), pkR = out.getMagnitude (1, (int) (6.0 * sr), 4800);
+            CHECK (pkL > 0.01f && pkR > 0.01f && pkL < 1.0f && pkR < 1.0f, "Auto-PAD " + bt::padsynth::presetName (pr) + " soa nos dois canais e sem estourar");
+        }
     }
 
     std::cout << (fails == 0 ? "TODOS OS TESTES PASSARAM" : String (fails) + " TESTE(S) FALHARAM") << std::endl;

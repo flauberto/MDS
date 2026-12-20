@@ -422,6 +422,17 @@ public:
             PopupMenu m; m.addItem (1, "Sem pad"); for (int k = 0; k < 12; ++k) m.addItem (k + 2, bt::keyNames()[k]);
             m.showMenuAsync (PopupMenu::Options().withStandardItemHeight (44).withMinimumWidth (200), [this] (int r) { if (r == 0) return; app.song().padKey = r - 2; app.save(); app.engine.selectSong (app.engine.songIndex); list.refresh(); });
         } });
+        rows.push_back ({ "Timbre do pad", [this] { return bt::padsynth::presetName (app.engine.project.padPreset); }, [this]
+        {
+            PopupMenu m; for (int k = 0; k < bt::padsynth::numPresets(); ++k) m.addItem (k + 1, bt::padsynth::presetName (k), true, k == app.engine.project.padPreset);
+            m.showMenuAsync (PopupMenu::Options().withStandardItemHeight (44).withMinimumWidth (220), [this] (int r)
+            {
+                if (r == 0) return;
+                app.engine.project.padPreset = r - 1;
+                app.engine.rebuildSamples();
+                app.save(); list.refresh();
+            });
+        } });
         rows.push_back ({ "Timbre do click", [this] { return app.song().clickKit.isEmpty() ? U ("padr\xc3\xa3o (") + app.engine.project.clickKit + ")" : app.song().clickKit; },
                           [this] { chooseKit (app, true, [this] { app.save(); list.refresh(); }); } });
         rows.push_back ({ "Contagem inicial", [this] { const int c = app.song().countInBars; return c == 0 ? String ("sem contagem") : String (c) + (c == 1 ? " compasso" : " compassos"); },

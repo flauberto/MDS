@@ -273,7 +273,10 @@ class PadsPanel : public Component
 public:
     explicit PadsPanel (App& a) : app (a)
     {
-        addAndMakeVisible (autoPad); addAndMakeVisible (key);
+        addAndMakeVisible (autoPad); addAndMakeVisible (key); addAndMakeVisible (preset);
+        for (int i = 0; i < bt::padsynth::numPresets(); ++i) preset.addItem (bt::padsynth::presetName (i), i + 1);
+        preset.setTooltip (U ("Timbre do Auto-PAD (sintetizado em camadas). A troca leva cerca de um segundo."));
+        preset.onChange = [this] { app.engine.project.padPreset = preset.getSelectedId() - 1; app.engine.rebuildSamples(); app.dirty = true; };
         autoPad.setClickingTogglesState (true); autoPad.setColour (TextButton::buttonOnColourId, col::link);
         autoPad.onClick = [this] { app.engine.setAutoPad (autoPad.getToggleState()); };
         key.addItem (U ("\xe2\x80\x94 sem pad"), 1);
@@ -282,12 +285,12 @@ public:
         key.onChange = [this] { app.engine.setPadKey (key.getSelectedId() - 2); app.dirty = true; if (app.refreshAll) app.refreshAll(); };
         refresh();
     }
-    void refresh() { key.setSelectedId (app.song().padKey + 2, dontSendNotification); autoPad.setToggleState (app.engine.autoPad.load(), dontSendNotification); repaint(); }
+    void refresh() { preset.setSelectedId (app.engine.project.padPreset + 1, dontSendNotification); key.setSelectedId (app.song().padKey + 2, dontSendNotification); autoPad.setToggleState (app.engine.autoPad.load(), dontSendNotification); repaint(); }
     void resized() override
     {
         auto r = getLocalBounds().reduced (8);
         auto left = r.removeFromLeft (170);
-        autoPad.setBounds (left.removeFromTop (44)); left.removeFromTop (8); key.setBounds (left.removeFromTop (30));
+        autoPad.setBounds (left.removeFromTop (44)); left.removeFromTop (8); key.setBounds (left.removeFromTop (30)); left.removeFromTop (6); preset.setBounds (left.removeFromTop (30));
         r.removeFromLeft (12); grid = r;
     }
     Rectangle<int> cell (int i) const { const int w = grid.getWidth() / 8, h = grid.getHeight() / 2; return Rectangle<int> (grid.getX() + (i % 8) * w, grid.getY() + (i / 8) * h, w, h).reduced (3); }
@@ -352,7 +355,7 @@ private:
         });
     }
     App& app;
-    TextButton autoPad { "Auto-PAD" }; ComboBox key;
+    TextButton autoPad { "Auto-PAD" }; ComboBox key, preset;
     Rectangle<int> grid; uint32 flashTime[bt::numPads] {}; int lastFlash[bt::numPads] {};
     std::unique_ptr<FileChooser> chooser;
 };

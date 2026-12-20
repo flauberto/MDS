@@ -95,6 +95,7 @@ struct Project
     String kitFor (const Song& s) const { return s.clickKit.isNotEmpty() ? s.clickKit : clickKit; }
     int voiceMode = 1;        // 0 = sem voz, 1 = so na contagem inicial, 2 = sempre
     int voiceLang = 0;        // 0 = portugues, 1 = ingles
+    int padPreset = 0;        // timbre do Auto-PAD (ver padsynth::presets)
     bool clickOn = true;
 
     Project();

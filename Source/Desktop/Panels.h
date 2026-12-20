@@ -143,8 +143,8 @@ public:
     void resized() override
     {
         auto r = getLocalBounds().reduced (8, 6);
-        auto row2 = r.removeFromBottom (30); r.removeFromBottom (4);
-        auto row = r.removeFromBottom (24); graph = r.withTrimmedBottom (6);
+        auto row2 = r.removeFromBottom (40); r.removeFromBottom (6);
+        auto row = r.removeFromBottom (28); graph = r.withTrimmedBottom (6);
         auto place = [&] (Component& c, int w) { c.setBounds (row.removeFromLeft (w)); row.removeFromLeft (6); };
         labelX[0] = row.getX(); row.removeFromLeft (74); place (bars, 104);
         labelX[1] = row.getX(); row.removeFromLeft (58); place (num, 96); place (den, 58);
@@ -278,8 +278,8 @@ public:
         autoPad.onClick = [this] { app.engine.setAutoPad (autoPad.getToggleState()); };
         key.addItem (U ("\xe2\x80\x94 sem pad"), 1);
         for (int i = 0; i < 12; ++i) key.addItem (bt::keyNames()[i], i + 2);
-        key.setTooltip (U ("Tonalidade do Auto-PAD desta m\xc3\xbasica"));
-        key.onChange = [this] { app.song().padKey = key.getSelectedId() - 2; app.engine.selectSong (app.engine.songIndex); app.dirty = true; };
+        key.setTooltip (U ("Tom da m\xc3\xbasica: o Auto-PAD sempre toca neste tom (tamb\xc3\xa9m dispon\xc3\xadvel no visor do topo)"));
+        key.onChange = [this] { app.engine.setPadKey (key.getSelectedId() - 2); app.dirty = true; if (app.refreshAll) app.refreshAll(); };
         refresh();
     }
     void refresh() { key.setSelectedId (app.song().padKey + 2, dontSendNotification); autoPad.setToggleState (app.engine.autoPad.load(), dontSendNotification); repaint(); }

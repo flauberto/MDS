@@ -12,7 +12,7 @@ static StringArray followNames() { return { "Nenhuma", U ("Pr\xc3\xb3xima cena")
 class SessionView : public Component, public FileDragAndDropTarget
 {
 public:
-    static constexpr int sceneW = 172, colW = 112, rowH = 28, headH = 26;
+    static constexpr int sceneW = 176, colW = 116, rowH = 30, headH = 30;
     explicit SessionView (App& a) : app (a) {}
 
     int idealWidth() const  { return sceneW + ((int) app.song().tracks.size() + 1) * colW + 8; }
@@ -35,34 +35,41 @@ public:
         g.drawText ("CENAS", 8, 0, sceneW, headH, Justification::centredLeft);
         for (int t = 0; t < nT; ++t)
         {
-            auto r = Rectangle<int> (sceneW + t * colW, 0, colW - 1, headH - 1);
+            auto r = Rectangle<int> (sceneW + t * colW, 0, colW - 2, headH - 2).translated (1, 1);
             auto& tr = s.tracks[(size_t) t];
-            g.setColour (col::panel); g.fillRect (r);
-            g.setColour (trackColour (s, t)); g.fillRect (r.removeFromTop (3));
+            g.setColour (col::panel); g.fillRoundedRectangle (r.toFloat(), radius);
+            g.setColour (trackColour (s, t)); g.fillRoundedRectangle (r.removeFromBottom (3).toFloat(), 1.5f);
             if (tr.isCue) { g.setFont (FontOptions (9.5f, Font::bold)); g.drawText ("GUIA", r.removeFromRight (34).reduced (4, 0), Justification::centredRight); }
             g.setColour (col::text); g.setFont (FontOptions (12.5f, Font::bold));
             g.drawFittedText (tr.name, r.reduced (7, 0), Justification::centredLeft, 1);
         }
         {
-            auto r = Rectangle<int> (sceneW + nT * colW, 0, colW - 1, headH - 1);
-            drawIcon (g, Icon::plus, r.removeFromLeft (24).toFloat().reduced (8), col::dim);
-            g.setColour (col::dim); g.setFont (FontOptions (12.0f)); g.drawText ("Trilha", r, Justification::centredLeft);
+            auto r = Rectangle<int> (sceneW + nT * colW, 0, colW - 2, headH - 2).translated (1, 1);
+            g.setColour (col::line); { Path pp; pp.addRoundedRectangle (r.toFloat().reduced (0.5f), radius); const float d[2] = { 3.0f, 3.0f }; PathStrokeType (1.0f).createDashedStroke (pp, pp, d, 2); g.fillPath (pp); }
+            drawIcon (g, Icon::plus, r.removeFromLeft (26).toFloat().reduced (9), col::dim);
+            g.setColour (col::dim); g.setFont (FontOptions (12.5f)); g.drawText ("Trilha", r, Justification::centredLeft);
+            if (nT == 0)
+            {
+                g.setColour (col::dim); g.setFont (FontOptions (13.0f));
+                g.drawFittedText (U ("Sem trilhas ainda. Arraste arquivos de \xc3\xa1udio (stems) para esta \xc3\xa1rea\nou clique em \"+ Trilha\" para come\xc3\xa7" "ar."),
+                                  Rectangle<int> (sceneW + colW + 20, headH + 4, 420, 48), Justification::topLeft, 3);
+            }
         }
 
         const int cur = e.uiScene.load(), queued = e.uiQueuedScene.load();
         for (int i = 0; i < nS; ++i)
         {
             auto& sc = s.scenes[(size_t) i];
-            auto r = sceneRect (i).withTrimmedRight (1).withTrimmedBottom (1);
+            auto r = sceneRect (i).reduced (1);
             const bool isCur = i == cur, isQ = i == queued;
-            g.setColour (isCur ? col::raised : col::panel); g.fillRect (r);
+            g.setColour (isCur ? col::raised : col::panel); g.fillRoundedRectangle (r.toFloat(), radius);
             if (isCur && sc.bars > 0)
             {
                 g.setColour (col::play);
                 g.fillRect (r.getX(), r.getBottom() - 2, (int) (r.getWidth() * jlimit (0.0f, 1.0f, (float) (e.uiSceneBar.load() + 1) / (float) sc.bars)), 2);
             }
             auto btn = r.removeFromLeft (rowH - 1);
-            g.setColour (isCur ? col::play : (isQ && blink ? col::queued : well)); g.fillRect (btn);
+            g.setColour (isCur ? col::play : (isQ && blink ? col::queued : well)); g.fillRoundedRectangle (btn.toFloat(), radius);
             drawIcon (g, Icon::play, btn.toFloat().reduced (8.5f), isCur || (isQ && blink) ? well : col::text);
             auto info = r.removeFromRight (50);
             g.setColour (col::dim); g.setFont (FontOptions (11.0f));
@@ -72,15 +79,15 @@ public:
 
             for (int t = 0; t < nT; ++t)
             {
-                auto c = cellRect (i, t).withTrimmedRight (1).withTrimmedBottom (1);
+                auto c = cellRect (i, t).reduced (1);
                 auto& clip = s.clips[(size_t) i][(size_t) t];
                 const bool playingHere = t < 64 && e.uiTrackClip[t].load() == i;
                 const bool queuedHere = (t < 64 && e.uiTrackQueued[t].load() == i) || (isQ && ! clip.empty());
-                if (clip.empty()) { g.setColour (slot); g.fillRect (c); continue; }
+                if (clip.empty()) { g.setColour (slot); g.fillRoundedRectangle (c.toFloat(), radius); continue; }
                 const Colour tc = trackColour (s, t);
-                g.setColour (playingHere ? tc : tc.withMultipliedSaturation (0.75f).withMultipliedBrightness (0.72f)); g.fillRect (c);
-                auto lb = c.removeFromLeft (22);
-                g.setColour (well.withAlpha (0.55f)); g.fillRect (lb);
+                g.setColour (playingHere ? tc : tc.withMultipliedSaturation (0.75f).withMultipliedBrightness (0.72f)); g.fillRoundedRectangle (c.toFloat(), radius);
+                auto lb = c.removeFromLeft (24);
+                g.setColour (well.withAlpha (0.45f)); g.fillRoundedRectangle (lb.toFloat(), radius);
                 drawIcon (g, Icon::play, lb.toFloat().reduced (6.5f), playingHere ? col::play : (queuedHere && blink ? col::queued : Colours::white.withAlpha (0.8f)));
                 if (clip.loop) drawIcon (g, Icon::loop, c.removeFromRight (18).toFloat().reduced (4), well);
                 g.setColour (well); g.setFont (FontOptions (12.0f, playingHere ? Font::bold : Font::plain));
@@ -88,13 +95,14 @@ public:
             }
         }
         // linha final: + Cena e botoes de parada por trilha
-        auto add = sceneRect (nS).withTrimmedRight (1);
+        auto add = sceneRect (nS).reduced (1);
+        g.setColour (col::line); { Path pp; pp.addRoundedRectangle (add.toFloat().reduced (0.5f), radius); const float d[2] = { 3.0f, 3.0f }; PathStrokeType (1.0f).createDashedStroke (pp, pp, d, 2); g.fillPath (pp); }
         drawIcon (g, Icon::plus, add.removeFromLeft (rowH - 1).toFloat().reduced (9.5f), col::dim);
         g.setColour (col::dim); g.setFont (FontOptions (12.0f)); g.drawText ("Cena", add.reduced (7, 0), Justification::centredLeft);
         for (int t = 0; t < nT; ++t)
         {
-            auto c = cellRect (nS, t).withTrimmedRight (1).withTrimmedBottom (1);
-            g.setColour (col::panel); g.fillRect (c);
+            auto c = cellRect (nS, t).reduced (1);
+            g.setColour (col::panel); g.fillRoundedRectangle (c.toFloat(), radius);
             const bool active = t < 64 && e.uiTrackClip[t].load() >= 0;
             drawIcon (g, Icon::stop, c.toFloat().withSizeKeepingCentre (10, 10), active ? col::stop : col::dim.withAlpha (0.6f));
         }
@@ -257,7 +265,7 @@ class SetlistPanel : public Component, private ListBoxModel
 public:
     explicit SetlistPanel (App& a) : app (a)
     {
-        list.setModel (this); list.setRowHeight (34); addAndMakeVisible (list);
+        list.setModel (this); list.setRowHeight (38); addAndMakeVisible (list);
         for (auto* b : { &add, &dup, &del, &up, &down }) addAndMakeVisible (*b);
         add.setTooltip (U ("Nova m\xc3\xbasica")); dup.setTooltip (U ("Duplicar m\xc3\xbasica")); del.setTooltip (U ("Excluir m\xc3\xbasica")); up.setTooltip ("Subir na setlist"); down.setTooltip ("Descer na setlist");
         auto& songs = app.engine.project.songs;
@@ -292,9 +300,19 @@ private:
     {
         auto& songs = app.engine.project.songs; if (row < 0 || row >= (int) songs.size()) return;
         const bool cur = row == app.engine.songIndex;
-        g.setColour (cur ? col::accent : col::panel); g.fillRoundedRectangle (1.0f, 1.0f, w - 2.0f, h - 2.0f, 4.0f);
-        g.setColour (cur ? col::bg : col::dim); g.setFont (FontOptions (13.0f)); g.drawText (String (row + 1), 6, 0, 22, h, Justification::centredLeft);
-        g.setColour (cur ? col::bg : col::text); g.setFont (FontOptions (15.0f, Font::bold)); g.drawFittedText (songs[(size_t) row].name, 30, 0, w - 36, h, Justification::centredLeft, 1);
+        auto& sg = songs[(size_t) row];
+        if (cur) { g.setColour (col::raised); g.fillRoundedRectangle (2.0f, 2.0f, w - 4.0f, h - 4.0f, 4.0f); g.setColour (col::accent); g.fillRoundedRectangle (2.0f, 6.0f, 3.0f, h - 12.0f, 1.5f); }
+        g.setColour (cur ? col::accent : col::dim); g.setFont (FontOptions (12.5f, Font::bold)); g.drawText (String (row + 1), 10, 0, 20, h, Justification::centredLeft);
+        const bool hasKey = sg.padKey >= 0;
+        const int chipW = hasKey ? 34 : 0;
+        g.setColour (cur ? col::text : col::text.withAlpha (0.85f)); g.setFont (FontOptions (14.0f, cur ? Font::bold : Font::plain));
+        g.drawFittedText (sg.name, 32, 0, w - 38 - chipW, h, Justification::centredLeft, 1);
+        if (hasKey)
+        {
+            auto chip = Rectangle<float> ((float) w - 38.0f, (h - 20) * 0.5f, 32.0f, 20.0f);
+            g.setColour (Colour (0xff0e0f11)); g.fillRoundedRectangle (chip, 3.0f);
+            g.setColour (col::accent); g.setFont (FontOptions (12.0f, Font::bold)); g.drawText (bt::keyNames()[sg.padKey], chip, Justification::centred);
+        }
     }
     void listBoxItemClicked (int row, const MouseEvent&) override { if (row != app.engine.songIndex) { app.engine.selectSong (row); if (app.refreshAll) app.refreshAll(); } }
     void listBoxItemDoubleClicked (int row, const MouseEvent&) override
@@ -327,6 +345,10 @@ public:
         exportB.setTooltip (U ("Empacotar a setlist e enviar para o MDS no celular"));
         linkB.setClickingTogglesState (true); followB.setClickingTogglesState (true);
         linkB.setColour (TextButton::buttonOnColourId, col::link); followB.setColour (TextButton::buttonOnColourId, col::link);
+        addAndMakeVisible (padB);
+        padB.setClickingTogglesState (true); padB.setColour (TextButton::buttonOnColourId, col::link);
+        padB.setTooltip (U ("Liga/desliga o pad no tom da m\xc3\xbasica (tecla P)"));
+        padB.onClick = [this] { app.engine.setAutoPad (padB.getToggleState()); pads.refresh(); };
         playB.onClick = [this] { app.engine.play(); };
         stopB.onClick = [this] { app.engine.stop(); };
         clickB.onClick = [this] { app.engine.project.clickOn = ! app.engine.project.clickOn; app.changed (false); };
@@ -391,23 +413,23 @@ public:
         resized(); repaint();
     }
 
-    static constexpr int topH = 46, statusH = 24, busW = 80;
+    static constexpr int menuH = 26, topH = 58, statusH = 26, busW = 84;
 
     void resized() override
     {
         auto r = getLocalBounds();
-        auto top = r.removeFromTop (topH).reduced (8, 7);
-        logoArea = top.removeFromLeft (92); top.removeFromLeft (6);
-        fileB.setBounds (top.removeFromLeft (66)); optB.setBounds (top.removeFromLeft (64)); helpB.setBounds (top.removeFromLeft (54)); top.removeFromLeft (14);
-        playB.setBounds (top.removeFromLeft (44)); top.removeFromLeft (3); stopB.setBounds (top.removeFromLeft (44)); top.removeFromLeft (10);
-        display = top.removeFromLeft (318); top.removeFromLeft (10);
-        clickB.setBounds (top.removeFromLeft (36)); top.removeFromLeft (10);
-        linkB.setBounds (top.removeFromLeft (70)); top.removeFromLeft (3); followB.setBounds (top.removeFromLeft (66));
-        exportB.setBounds (top.removeFromRight (jmin (176, jmax (40, top.getWidth() - 8))));
+        auto menu = r.removeFromTop (menuH).reduced (8, 2);
+        logoArea = menu.removeFromLeft (78); menu.removeFromLeft (10);
+        fileB.setBounds (menu.removeFromLeft (70)); optB.setBounds (menu.removeFromLeft (70)); helpB.setBounds (menu.removeFromLeft (56));
+        auto top = r.removeFromTop (topH).reduced (10, 8);
+        playB.setBounds (top.removeFromLeft (48)); top.removeFromLeft (4); stopB.setBounds (top.removeFromLeft (48)); top.removeFromLeft (10);
+        clickB.setBounds (top.removeFromLeft (44)); top.removeFromLeft (14);
+        exportB.setBounds (top.removeFromRight (176)); top.removeFromRight (14);
+        followB.setBounds (top.removeFromRight (66)); top.removeFromRight (4); linkB.setBounds (top.removeFromRight (70)); top.removeFromRight (14);
+        display = top.removeFromLeft (jmin (780, top.getWidth()));
 
         auto st = r.removeFromBottom (statusH);
-        deviceB.setBounds (st.removeFromLeft (jmin (560, st.getWidth() / 2)).reduced (4, 2));
-        cpuArea = st.removeFromRight (84);
+        deviceB.setBounds (st.removeFromLeft (jmin (600, st.getWidth() * 2 / 3)).reduced (4, 2));
         status.setBounds (st.reduced (6, 0));
 
         const int h = getHeight();
@@ -415,7 +437,9 @@ public:
         setlist.setBounds (r.removeFromLeft (184));
         const int mixH = jlimit (150, 212, (int) (h * 0.25f));
         auto buses = r.removeFromRight (bt::numBuses * busW + 1);
-        busHeader = buses.removeFromTop (buses.getHeight() - mixH);
+        padCard = buses.removeFromTop (104).reduced (0, 0);
+        busHeader = buses.removeFromTop (22);
+        { auto in = padCard.reduced (10, 8); in.removeFromTop (16); padB.setBounds (in.removeFromTop (34)); in.removeFromTop (6); padKeyRect = in.removeFromTop (30); }
         for (auto* s : busStrips) s->setBounds (buses.removeFromLeft (busW));
         mixArea = r.removeFromBottom (mixH);
         viewport.setBounds (r);
@@ -436,38 +460,59 @@ public:
     void paint (Graphics& g) override
     {
         g.fillAll (col::bg);
-        g.setColour (col::panel); g.fillRect (0, 0, getWidth(), topH);
-        g.setColour (Colour (0xff0e0f11)); g.fillRect (0, topH - 1, getWidth(), 1);
+        const Colour deep (0xff0e0f11);
+        g.setColour (deep); g.fillRect (0, 0, getWidth(), menuH);
+        g.setColour (col::panel); g.fillRect (0, menuH, getWidth(), topH);
+        g.setColour (col::line); g.fillRect (0, menuH + topH - 1, getWidth(), 1);
         g.setColour (col::panel); g.fillRect (0, getHeight() - statusH, getWidth(), statusH);
-        g.setColour (Colour (0xff0e0f11)); g.fillRect (0, getHeight() - statusH, getWidth(), 1);
+        g.setColour (deep); g.fillRect (0, getHeight() - statusH, getWidth(), 1);
 
         auto lg = logoArea;
         drawLogo (g, lg.removeFromLeft (lg.getHeight()).toFloat());
-        g.setColour (col::text); g.setFont (FontOptions (19.0f, Font::bold)); g.drawText ("MDS", lg.withTrimmedLeft (8), Justification::centredLeft);
+        g.setColour (col::text); g.setFont (FontOptions (14.0f, Font::bold)); g.drawText ("MDS", lg.withTrimmedLeft (6), Justification::centredLeft);
 
         // visor de transporte
         auto d = display;
-        g.setColour (Colour (0xff0e0f11)); g.fillRoundedRectangle (d.toFloat(), radius);
-        g.setColour (col::line); g.drawRoundedRectangle (d.toFloat().reduced (0.5f), radius, 1.0f);
+        g.setColour (deep); g.fillRoundedRectangle (d.toFloat(), radius + 1.0f);
+        g.setColour (col::line); g.drawRoundedRectangle (d.toFloat().reduced (0.5f), radius + 1.0f, 1.0f);
         auto& e = app.engine;
         const bool playing = e.playing.load(); const int bar = e.uiBar.load();
-        auto cellD = [&] (int w, const String& label, const String& value, Colour c)
+        auto cellD = [&] (int w, const String& label, const String& value, Colour c, float size, bool mono)
         {
             auto x = d.removeFromLeft (w);
-            g.setColour (col::dim); g.setFont (FontOptions (9.0f, Font::bold)); g.drawText (label, x.removeFromTop (12).reduced (8, 0), Justification::bottomLeft);
-            g.setColour (c); g.setFont (FontOptions (Font::getDefaultMonospacedFontName(), 18.0f, Font::bold)); g.drawText (value, x.reduced (8, 0), Justification::centredLeft);
-            g.setColour (col::line); g.fillRect (x.getRight() - 1, display.getY() + 6, 1, display.getHeight() - 12);
+            g.setColour (col::dim); g.setFont (FontOptions (9.5f, Font::bold)); g.drawText (label, x.removeFromTop (16).reduced (10, 0).withTrimmedTop (3), Justification::bottomLeft);
+            g.setColour (c);
+            g.setFont (mono ? FontOptions (Font::getDefaultMonospacedFontName(), size, Font::bold) : FontOptions (size, Font::bold));
+            g.drawFittedText (value, x.reduced (10, 0), Justification::centredLeft, 1);
+            g.setColour (col::line); g.fillRect (x.getRight() - 1, display.getY() + 7, 1, display.getHeight() - 14);
         };
-        cellD (84, "BPM", String (e.uiBpm.load(), 1), col::accent);
-        cellD (66, U ("F\xc3\x93RMULA"), String (e.uiNum.load()) + "/" + String (e.uiDen.load()), col::text);
-        cellD (92, "COMPASSO", playing ? (bar < 0 ? "-" + String (-bar) : String (bar + 1)) + "." + String (e.uiBeatInBar.load() + 1) : U ("\xe2\x80\x94"), bar < 0 && playing ? col::queued : col::text);
-        const int num = jlimit (1, 16, e.uiNum.load());
-        const float lw = jmin (12.0f, (float) (d.getWidth() - 12) / (float) num);
-        for (int i = 0; i < num; ++i)
+        auto& sg = app.song();
+        const int fixedW = 60 + 86 + 72 + 92;
+        const int sceneCellW = display.getWidth() > 640 ? 130 : 0;
+        const int musicW = jlimit (130, 280, display.getWidth() - fixedW - sceneCellW - 130);
+        cellD (musicW, U ("M\xc3\x9aSICA"), sg.name, col::text, 15.0f, false);
+        tomRect = d.removeFromLeft (0); { auto t = d; tomRect = t.removeFromLeft (60); }
+        cellD (60, "TOM", sg.padKey >= 0 ? bt::keyNames()[sg.padKey] : U ("\xe2\x80\x94"), sg.padKey >= 0 ? col::accent : col::dim, 18.0f, true);
+        { auto t = tomRect; const float cx = (float) t.getRight() - 12.0f, cy = (float) t.getCentreY() + 5.0f; Path ch; ch.startNewSubPath (cx - 3.5f, cy - 1.5f); ch.lineTo (cx, cy + 2.0f); ch.lineTo (cx + 3.5f, cy - 1.5f);
+          g.setColour (col::dim); g.strokePath (ch, PathStrokeType (1.5f, PathStrokeType::curved, PathStrokeType::rounded)); }
+        cellD (86, "BPM", String (e.uiBpm.load(), 1), col::accent, 18.0f, true);
+        cellD (72, U ("F\xc3\x93RMULA"), String (e.uiNum.load()) + "/" + String (e.uiDen.load()), col::text, 18.0f, true);
+        cellD (92, "COMPASSO", playing ? (bar < 0 ? "-" + String (-bar) : String (bar + 1)) + "." + String (e.uiBeatInBar.load() + 1) : U ("\xe2\x80\x94"), bar < 0 && playing ? col::queued : col::text, 18.0f, true);
+        if (sceneCellW > 0)
         {
-            auto led = Rectangle<float> ((float) d.getX() + 7 + i * lw, (float) d.getCentreY() - 4, jmax (3.0f, lw - 3.0f), 8.0f);
-            const bool on = playing && i == e.uiBeatInBar.load();
-            g.setColour (on ? (i == 0 ? col::accent : col::play) : col::line); g.fillRoundedRectangle (led, 1.5f);
+            const int sc = e.uiScene.load();
+            cellD (sceneCellW, "CENA", (playing && sc >= 0 && sc < (int) sg.scenes.size()) ? sg.scenes[(size_t) sc].name : U ("\xe2\x80\x94"), col::text, 15.0f, false);
+        }
+        if (d.getWidth() > 40)
+        {
+            const int num = jlimit (1, 16, e.uiNum.load());
+            const float lw = jmin (14.0f, (float) (d.getWidth() - 20) / (float) num);
+            for (int i = 0; i < num; ++i)
+            {
+                auto led = Rectangle<float> ((float) d.getX() + 10 + i * lw, (float) d.getCentreY() - 5, jmax (3.0f, lw - 3.0f), 10.0f);
+                const bool on = playing && i == e.uiBeatInBar.load();
+                g.setColour (on ? (i == 0 ? col::accent : col::play) : col::line); g.fillRoundedRectangle (led, 2.0f);
+            }
         }
 
         // rotulos das areas de mixer
@@ -477,15 +522,50 @@ public:
         g.setFont (FontOptions (11.0f));
         g.drawFittedText (U ("Volume, mute e sa\xc3\xad" "da f\xc3\xadsica de cada trilha.\n\nArraste arquivos de \xc3\xa1udio para a grade para criar clipes; bot\xc3\xa3o direito abre as op\xc3\xa7\xc3\xb5" "es."),
                           mixArea.getX() + 8, mixArea.getY() + 26, SessionView::sceneW - 18, mixArea.getHeight() - 30, Justification::topLeft, 8);
-        g.setColour (col::panel); g.fillRect (busHeader.withTop (busHeader.getBottom() - 22));
+        g.setColour (col::panel); g.fillRect (padCard); g.fillRect (busHeader);
+        g.setColour (col::line); g.fillRect (padCard.getX(), padCard.getBottom() - 1, padCard.getWidth(), 1);
         g.setColour (col::dim); g.setFont (FontOptions (10.5f, Font::bold));
-        g.drawText (U ("CLICK, VOZ E EFEITOS"), busStrips[0]->getX() + 8, busStrips[0]->getY() - 22, 300, 22, Justification::centredLeft);
+        g.drawText ("AUTO-PAD", padCard.getX() + 10, padCard.getY() + 8, 120, 16, Justification::centredLeft);
+        {
+            g.setColour (Colour (0xff0e0f11)); g.fillRoundedRectangle (padKeyRect.toFloat(), radius);
+            g.setColour (col::line); g.drawRoundedRectangle (padKeyRect.toFloat().reduced (0.5f), radius, 1.0f);
+            g.setColour (col::dim); g.setFont (FontOptions (10.0f, Font::bold)); g.drawText ("TOM", padKeyRect.reduced (10, 0), Justification::centredLeft);
+            const int k = app.song().padKey;
+            g.setColour (k >= 0 ? col::accent : col::dim); g.setFont (FontOptions (Font::getDefaultMonospacedFontName(), 16.0f, Font::bold));
+            g.drawText (k >= 0 ? bt::keyNames()[k] : U ("\xe2\x80\x94"), padKeyRect.reduced (10, 0), Justification::centred);
+            const float cx = (float) padKeyRect.getRight() - 14.0f, cy = (float) padKeyRect.getCentreY();
+            Path ch; ch.startNewSubPath (cx - 4.0f, cy - 2.0f); ch.lineTo (cx, cy + 2.5f); ch.lineTo (cx + 4.0f, cy - 2.0f);
+            g.setColour (col::dim); g.strokePath (ch, PathStrokeType (1.6f, PathStrokeType::curved, PathStrokeType::rounded));
+        }
+        g.setColour (col::dim); g.setFont (FontOptions (10.5f, Font::bold));
+        g.drawText (U ("CLICK, VOZ E EFEITOS"), busStrips[0]->getX() + 10, busStrips[0]->getY() - 22, 300, 22, Justification::centredLeft);
         g.setColour (col::line); g.fillRect (busStrips[0]->getX() - 1, viewport.getY(), 1, busStrips[0]->getBottom() - viewport.getY());
 
-        g.setColour (hasDevice ? col::dim : col::stop); g.setFont (FontOptions (12.0f));
-        g.drawText (deviceText, deviceB.getBounds().reduced (6, 0), Justification::centredLeft);
-        g.setColour (col::dim); g.setFont (FontOptions (11.5f));
-        g.drawText ("CPU " + String (roundToInt (app.dm.getCpuUsage() * 100.0)) + "%", cpuArea.reduced (8, 0), Justification::centredRight);
+        {
+            auto db = deviceB.getBounds().reduced (6, 0);
+            g.setColour (hasDevice ? col::play : col::stop); g.fillEllipse (Rectangle<float> (8, 8).withCentre ({ (float) db.getX() + 6.0f, (float) db.getCentreY() }));
+            g.setColour (hasDevice ? col::dim : col::stop); g.setFont (FontOptions (12.0f));
+            g.drawText (deviceText, db.withTrimmedLeft (18), Justification::centredLeft);
+        }
+    }
+
+    void mouseDown (const MouseEvent& ev) override
+    {
+        if (tomRect.contains (ev.getPosition()) || padKeyRect.contains (ev.getPosition())) { keyMenu(); return; }
+        grabKeyboardFocus();
+    }
+    void keyMenu()
+    {
+        PopupMenu m;
+        m.addSectionHeader (U ("Tom da m\xc3\xbasica (o Auto-PAD acompanha)"));
+        const int cur = app.song().padKey;
+        m.addItem (1, U ("\xe2\x80\x94 sem tom"), true, cur < 0);
+        for (int i = 0; i < 12; ++i) m.addItem (i + 2, bt::keyNames()[i], true, cur == i);
+        m.showMenuAsync (PopupMenu::Options().withTargetScreenArea (localAreaToGlobal (tomRect.isEmpty() ? padKeyRect : tomRect)), [this] (int r)
+        {
+            if (r == 0) return;
+            app.engine.setPadKey (r - 2); app.dirty = true; pads.refresh(); setlist.refresh(); repaint();
+        });
     }
 
     bool keyPressed (const KeyPress& k) override
@@ -536,6 +616,7 @@ private:
     {
         auto& e = app.engine;
         playB.lit = e.playing.load(); clickB.lit = e.project.clickOn;
+        if (padB.getToggleState() != e.autoPad.load()) padB.setToggleState (e.autoPad.load(), dontSendNotification);
         playB.repaint(); clickB.repaint();
         linkB.setButtonText (e.isLinkEnabled() ? "Link " + String (e.linkPeers()) : "Link");
         repaint (display); session.repaint();
@@ -713,7 +794,8 @@ private:
     TextButton fileB { "Arquivo" }, optB { U ("Op\xc3\xa7\xc3\xb5" "es") }, helpB { "Ajuda" }, linkB { "Link" }, followB { "Seguir" }, deviceB { "" };
     IconButton playB { Icon::play }, stopB { Icon::stop }, clickB { Icon::metronome }, exportB { Icon::next, "Enviar ao celular" };
     Label status;
-    Rectangle<int> display, mixArea, logoArea, cpuArea, busHeader; int tickCount = 19; String deviceText; bool hasDevice = false;
+    Rectangle<int> display, tomRect, padKeyRect, padCard, mixArea, logoArea, busHeader;
+    TextButton padB { "Auto-PAD  (P)" }; int tickCount = 19; String deviceText; bool hasDevice = false;
     std::unique_ptr<FileChooser> chooser;
     bool building = false, exporting = false; int shownOuts = 2;
 };

@@ -39,6 +39,7 @@ public:
     void stopTrack (int track);
     void triggerPad (int pad);
     void setAutoPad (bool on);
+    void setPadKey (int key);             // tom da musica (-1 = sem pad); o Auto-PAD troca com crossfade, sem parar o transporte
     void speakCue (int cueIndex);         // fala uma guia agora
     void previewClick();                  // toca forte + normal do timbre atual
     void performAction (int action, int index, float value);   // usado pelo MIDI e pela interface

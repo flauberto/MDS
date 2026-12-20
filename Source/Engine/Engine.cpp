@@ -303,6 +303,7 @@ void Engine::launchClip (int s, int t)      { push ({ cClip, s, t }); }
 void Engine::stopTrack (int t)              { push ({ cStopTrack, t, 0 }); }
 void Engine::triggerPad (int p)             { push ({ cPad, p, 0 }); }
 void Engine::setAutoPad (bool on)           { autoPad = on; push ({ cPadOn, on ? 1 : 0, 0 }); }
+void Engine::setPadKey (int key)            { song().padKey = juce::jlimit (-1, 11, key); push ({ cPadKey, song().padKey, 0 }); }
 void Engine::speakCue (int c)               { push ({ cCue, c, 0 }); }
 void Engine::previewClick()                 { push ({ cPreview, 0, 0 }); }
 

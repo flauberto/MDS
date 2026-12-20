@@ -140,7 +140,43 @@ public:
         g.setColour (c); g.fillRoundedRectangle (r, radius);
         if (! on) { g.setColour (col::line); g.drawRoundedRectangle (r.reduced (0.5f), radius, 1.0f); }
     }
-    Font getTextButtonFont (TextButton&, int h) override { return FontOptions (jmin (scale * 14.0f, h * 0.46f), Font::bold); }
+    void drawToggleButton (Graphics& g, ToggleButton& b, bool over, bool) override
+    {
+        const float h = (float) b.getHeight(), s = jmin (18.0f, h - 6.0f);
+        auto box = Rectangle<float> (4.0f, (h - s) * 0.5f, s, s);
+        const bool on = b.getToggleState();
+        g.setColour (on ? col::accent : (over ? col::raised.brighter (0.1f) : Colour (0xff0e0f11)));
+        g.fillRoundedRectangle (box, 3.0f);
+        g.setColour (on ? col::accent : col::line.brighter (0.2f)); g.drawRoundedRectangle (box.reduced (0.5f), 3.0f, 1.0f);
+        if (on)
+        {
+            Path t; t.startNewSubPath (box.getX() + s * 0.24f, box.getCentreY()); t.lineTo (box.getX() + s * 0.43f, box.getY() + s * 0.72f); t.lineTo (box.getX() + s * 0.78f, box.getY() + s * 0.28f);
+            g.setColour (col::bg); g.strokePath (t, PathStrokeType (2.0f, PathStrokeType::curved, PathStrokeType::rounded));
+        }
+        g.setColour (b.isEnabled() ? col::text : col::dim); g.setFont (FontOptions (jmin (14.0f, h * 0.6f)));
+        g.drawFittedText (b.getButtonText(), b.getLocalBounds().withTrimmedLeft ((int) s + 12), Justification::centredLeft, 1);
+    }
+    void drawComboBox (Graphics& g, int w, int h, bool, int, int, int, int, ComboBox& c) override
+    {
+        auto r = Rectangle<float> (0, 0, (float) w, (float) h).reduced (0.5f);
+        g.setColour (c.findColour (ComboBox::backgroundColourId)); g.fillRoundedRectangle (r, radius + 1.0f);
+        g.setColour (col::line); g.drawRoundedRectangle (r, radius + 1.0f, 1.0f);
+        const float cx = (float) w - 14.0f, cy = (float) h * 0.5f;
+        Path p; p.startNewSubPath (cx - 4.0f, cy - 2.0f); p.lineTo (cx, cy + 2.5f); p.lineTo (cx + 4.0f, cy - 2.0f);
+        g.setColour (c.isEnabled() ? col::dim : col::line); g.strokePath (p, PathStrokeType (1.6f, PathStrokeType::curved, PathStrokeType::rounded));
+    }
+    void drawTabButton (TabBarButton& b, Graphics& g, bool over, bool) override
+    {
+        auto r = b.getActiveArea();
+        const bool front = b.isFrontTab();
+        if (front) { g.setColour (col::panel); g.fillRect (r); }
+        else if (over) { g.setColour (col::panel.withAlpha (0.5f)); g.fillRect (r); }
+        g.setColour (front ? col::text : col::dim); g.setFont (FontOptions (13.0f, front ? Font::bold : Font::plain));
+        g.drawFittedText (b.getButtonText(), r.reduced (10, 0), Justification::centred, 1);
+        if (front) { g.setColour (col::accent); g.fillRect (r.removeFromTop (2)); }
+    }
+    void drawTabAreaBehindFrontButton (TabbedButtonBar&, Graphics&, int, int) override {}
+    Font getTextButtonFont (TextButton& b, int h) override { if (b.findColour (TextButton::buttonColourId).isTransparent()) return FontOptions (13.0f); return FontOptions (jmin (scale * 14.0f, h * 0.46f), Font::bold); }
 
     void drawLinearSlider (Graphics& g, int x, int y, int w, int h, float pos, float, float, Slider::SliderStyle style, Slider& s) override
     {

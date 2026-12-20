@@ -491,6 +491,17 @@ public:
     bool keyPressed (const KeyPress& k) override
     {
         if (k == KeyPress::spaceKey) { app.engine.togglePlay(); return true; }
+        if (! k.getModifiers().isAnyModifierKeyDown())
+        {
+            const juce_wchar ch = k.getTextCharacter();
+            if (ch >= '1' && ch <= '9')   // 1-9 selecionam a musica da setlist (nao tocam)
+            {
+                const int i = (int) (ch - '1');
+                if (i < (int) app.engine.project.songs.size() && i != app.engine.songIndex) { app.engine.selectSong (i); if (app.refreshAll) app.refreshAll(); }
+                return true;
+            }
+            if (ch == 'p' || ch == 'P') { app.engine.setAutoPad (! app.engine.autoPad.load()); pads.refresh(); return true; }
+        }
         return false;
     }
 

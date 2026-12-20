@@ -472,7 +472,7 @@ void Engine::barEvent()
                 if (target < 0) { stopTransport(); return; }
                 sceneQueued = target;
             }
-            else if (sceneBars == sc.bars - 1 && target >= 0 && target != scene && rt.voiceMode != 0)
+            else if (sceneBars == sc.bars - 1 && target >= 0 && target != scene && ! exportLinear && rt.sceneCue[(size_t) target] >= 0)
                 fire (sCueBase + rt.sceneCue[(size_t) target], busVoice, 0);
         }
     }
@@ -503,7 +503,7 @@ void Engine::handle (const Cmd& c)
             {
                 sceneQueued = c.a;
                 if (! tPlaying) startTransport();
-                else if (rt.voiceMode != 0 && c.a != scene) fire (sCueBase + rt.sceneCue[(size_t) c.a], busVoice, 0);
+                else if (c.a != scene && ! exportLinear && rt.sceneCue[(size_t) c.a] >= 0) fire (sCueBase + rt.sceneCue[(size_t) c.a], busVoice, 0);
             }
             break;
         case cClip:

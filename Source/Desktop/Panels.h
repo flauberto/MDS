@@ -91,6 +91,14 @@ public:
         setupNum (b0, 20, 400, 0.5, U ("BPM no in\xc3\xad" "cio do bloco"));
         setupNum (b1, 20, 400, 0.5, U ("BPM no fim do bloco (diferente do in\xc3\xad" "cio = rampa)"));
         den.addItemList ({ "2", "4", "8", "16" }, 1); den.onChange = [this] { fromControls(); }; addAndMakeVisible (den);
+        addAndMakeVisible (varB);
+        varB.setTooltip (U ("Marque se o andamento muda dentro deste bloco (acelera ou desacelera). Desmarcado: BPM fixo."));
+        varB.onClick = [this]
+        {
+            variable = varB.getToggleState();
+            if (! variable) { updating = true; b1.setValue (b0.getValue()); updating = false; }
+            fromControls(); layoutBpm();
+        };
         for (auto* b : { &add, &del }) addAndMakeVisible (*b);
         addAndMakeVisible (pattern);
         pattern.setTooltip (U ("Padr\xc3\xa3o do click neste bloco: clique em cada tempo para alternar entre forte, normal, fraco e mudo"));
@@ -116,6 +124,7 @@ public:
         auto& b = t[(size_t) sel];
         updating = true;
         bars.setValue (b.bars); num.setValue (b.num); b0.setValue (b.bpm0); b1.setValue (b.bpm1);
+        variable = b.bpm0 != b.bpm1; varB.setToggleState (variable, dontSendNotification); layoutBpm();
         den.setText (String (b.den), dontSendNotification);
         pattern.setPattern (b.fullPattern());
         updating = false; repaint();
@@ -125,7 +134,7 @@ public:
         if (updating) return;
         auto& b = app.song().tempo[(size_t) sel];
         b.bars = (int) bars.getValue(); b.num = (int) num.getValue(); b.den = jmax (2, den.getText().getIntValue());
-        b.bpm0 = b0.getValue(); b.bpm1 = b1.getValue();
+        b.bpm0 = b0.getValue(); b.bpm1 = variable ? b1.getValue() : b.bpm0;
         b.pattern = b.fullPattern().substring (0, b.num);
         pattern.setPattern (b.fullPattern());
         app.changed (false); repaint();
@@ -139,8 +148,10 @@ public:
         auto place = [&] (Component& c, int w) { c.setBounds (row.removeFromLeft (w)); row.removeFromLeft (6); };
         labelX[0] = row.getX(); row.removeFromLeft (74); place (bars, 104);
         labelX[1] = row.getX(); row.removeFromLeft (58); place (num, 96); place (den, 58);
-        labelX[2] = row.getX(); row.removeFromLeft (70); place (b0, 112);
-        labelX[3] = row.getX(); row.removeFromLeft (58); place (b1, 112);
+        labelX[2] = row.getX(); row.removeFromLeft (variable ? 70 : 40); place (b0, 112);
+        place (varB, 86);
+        labelX[3] = row.getX(); b1.setVisible (variable);
+        if (variable) { row.removeFromLeft (58); place (b1, 112); }
         row.removeFromLeft (10); place (add, 120); place (del, 124);
         labelY = row.getY();
         patternLabel = row2.removeFromLeft (110);
@@ -152,8 +163,8 @@ public:
     {
         g.fillAll (col::panel);
         g.setColour (col::dim); g.setFont (FontOptions (13.0f));
-        const char* names[4] = { "Compassos", "F\xc3\xb3rmula", "BPM in\xc3\xad" "cio", "BPM fim" };
-        for (int i = 0; i < 4; ++i) g.drawText (U (names[i]), labelX[i], labelY, 76, 24, Justification::centredLeft);
+        const char* names[4] = { "Compassos", "F\xc3\xb3rmula", variable ? "BPM in\xc3\xad" "cio" : "BPM", "BPM fim" };
+        for (int i = 0; i < (variable ? 4 : 3); ++i) g.drawText (U (names[i]), labelX[i], labelY, 76, 24, Justification::centredLeft);
         g.drawText (U ("Padr\xc3\xa3o do click"), patternLabel, Justification::centredLeft);
         g.setFont (FontOptions (11.5f));
         g.drawFittedText (U ("clique em um tempo: forte \xe2\x86\x92 normal \xe2\x86\x92 fraco \xe2\x86\x92 mudo"), legend, Justification::centredLeft, 1);
@@ -245,6 +256,8 @@ private:
     float yFor (double bpm) const { return plot.getBottom() - (float) ((bpm - lo) / (hi - lo)) * plot.getHeight(); }
     struct Handle { int block; bool end; Point<float> pos; };
     App& app;
+    void layoutBpm() { resized(); repaint(); }
+    bool variable = false; ToggleButton varB { U ("Vari\xc3\xa1vel") };
     Slider bars, num, b0, b1; ComboBox den; PatternStrip pattern; Rectangle<int> patternLabel, legend;
     IconButton add { Icon::plus, "Novo bloco" }, del { Icon::minus, "Excluir bloco" };
     Rectangle<int> graph; Rectangle<float> plot; float barW = 10;

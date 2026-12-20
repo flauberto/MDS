@@ -469,7 +469,7 @@ public:
     {
         auto& b = app.song().tempo[(size_t) i];
         prompt ("Bloco " + String (i + 1), { { "Quantos compassos", String (b.bars), {} }, { U ("F\xc3\xb3rmula de compasso (ex.: 4/4, 7/8)"), String (b.num) + "/" + String (b.den), {} },
-                                             { U ("BPM no in\xc3\xad" "cio"), String (b.bpm0), {} }, { U ("BPM no fim (igual ao in\xc3\xad" "cio = andamento fixo)"), String (b.bpm1), {} } },
+                                             { "BPM", String (b.bpm0), {} }, { U ("BPM no fim (s\xc3\xb3 se o andamento mudar; vazio = fixo)"), b.bpm0 == b.bpm1 ? String() : String (b.bpm1), {} } },
                 [this, i] (StringArray v)
                 {
                     auto& t = app.song().tempo; if (i >= (int) t.size()) return;
@@ -478,7 +478,7 @@ public:
                     const int n = v[1].upToFirstOccurrenceOf ("/", false, false).getIntValue(), dn = v[1].fromFirstOccurrenceOf ("/", false, false).getIntValue();
                     if (n >= 1 && n <= 32 && (dn == 2 || dn == 4 || dn == 8 || dn == 16)) { x.num = n; x.den = dn; }
                     x.bpm0 = jlimit (20.0, 400.0, v[2].replaceCharacter (',', '.').getDoubleValue());
-                    x.bpm1 = jlimit (20.0, 400.0, v[3].replaceCharacter (',', '.').getDoubleValue());
+                    x.bpm1 = v[3].trim().isEmpty() ? x.bpm0 : jlimit (20.0, 400.0, v[3].replaceCharacter (',', '.').getDoubleValue());
                     x.pattern = x.fullPattern().substring (0, x.num);
                     app.changed (false); rebuild();
                 });
